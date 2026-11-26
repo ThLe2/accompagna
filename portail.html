@@ -383,6 +383,21 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
 .mes-q .rf{margin-top:.4rem; padding:.5rem .7rem; background:#E9F5EE; border-left:3px solid #2F7A4F; white-space:pre-wrap}
 .mes-q .attente{margin-top:.4rem; font-size:.85rem; color:#666; font-style:italic}
 .mes-q.nouvelle{border-left-color:#B23A48}
+/* Glisser-déposer : remise en ordre et tri en colonnes (regle.colonnes) */
+.ordre-liste li{cursor:grab;touch-action:none;user-select:none}
+.ordre-liste li .poignee{color:var(--gris-moyen);font-weight:700;letter-spacing:-2px}
+.ordre-liste li.saisi,.tri-carte.saisie{opacity:.45}
+.tri{margin:.4rem 0 1.2rem}
+.tri-zone{display:flex;flex-wrap:wrap;align-content:flex-start;gap:.45rem;min-height:3.2rem;padding:.6rem;border:1.5px dashed var(--trame);border-radius:8px;background:#fff}
+.tri-zone.cible,.tri-zone:focus{border-color:var(--prune);background:var(--prune-clair);outline:none}
+.tri-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.8rem;margin-top:.8rem}
+.tri-col h4{margin:0 0 .4rem;font-size:.92rem;color:var(--prune-fonce)}
+.tri-col .tri-zone{min-height:8rem;flex-direction:column;flex-wrap:nowrap}
+.tri-carte{cursor:grab;touch-action:none;user-select:none;border:1.5px solid var(--trame);border-radius:8px;background:#fff;padding:.5rem .7rem;max-width:100%;line-height:1.35}
+.tri-carte .num{font-weight:700;color:var(--gris-moyen);margin-right:.35rem}
+.tri-carte[aria-pressed="true"]{border-color:var(--prune);box-shadow:0 0 0 3px var(--prune-clair)}
+.tri-carte input{display:none}
+.glisse-fantome{position:fixed;pointer-events:none;z-index:999;opacity:.92;margin:0;box-shadow:0 6px 18px rgba(0,0,0,.18);list-style:none}
 </style>
 </head>
 <body>
@@ -1623,6 +1638,9 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
 
         var h = tete + '<form id="form-qcm">';
         var groupeCourant = null, consigneCourante = null;
+        /* Groupes rendus en tri à colonnes : regle.colonnes = [noms de groupes] */
+        var colonnes = (e.regle && e.regle.colonnes) || [], triFait = {};
+        function numero(x) { return qs.indexOf(x) + 1; }
         qs.forEach(function (q, i) {
           /* La consigne d'un atelier s'affiche une fois, au-dessus de
              son groupe de questions. C'est la qu'on trouve les donnees
@@ -1635,6 +1653,13 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
                    (q.consigne ? '<p class="atelier-consigne">' + echappe(q.consigne) + '</p>' : '') +
                    '</div>';
             }
+          }
+          if (q.type === 'unique' && q.groupe && colonnes.indexOf(q.groupe) >= 0) {
+            if (!triFait[q.groupe]) {
+              triFait[q.groupe] = true;
+              h += saisieTri(qs.filter(function (x) { return x.groupe === q.groupe && x.type === 'unique'; }), numero);
+            }
+            return;
           }
           h += '<div class="question"><span class="question-num">Question ' + (i + 1) +
                ' · ' + q.points + ' point' + (q.points > 1 ? 's' : '') + '</span>' +
@@ -1666,6 +1691,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
         initCompteurs(p);
         brancherOrdre(p);
         brancherAppariement(p);
+        brancherTri(p);
 
         $('#form-qcm').addEventListener('submit', function (ev) {
           ev.preventDefault();
@@ -1763,11 +1789,11 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
     } else if (q.type === 'ordre') {
       h += '<ol class="ordre-liste" data-q="' + ref + '" data-ordre="' + ref + '" aria-label="Éléments à classer">';
       (Array.isArray(pr) ? pr : []).forEach(function (x, i) {
-        h += '<li data-i="' + i + '"><span class="rang"></span><span class="txt">' + echappe(texteProp(x)) + '</span>' +
+        h += '<li data-i="' + i + '"><span class="poignee" aria-hidden="true">⋮⋮</span><span class="rang"></span><span class="txt">' + echappe(texteProp(x)) + '</span>' +
              '<button type="button" class="monter" aria-label="Monter « ' + echappe(texteProp(x)) + ' »">↑</button>' +
              '<button type="button" class="descendre" aria-label="Descendre « ' + echappe(texteProp(x)) + ' »">↓</button></li>';
       });
-      h += '</ol><p class="muted" style="font-size:.82rem;margin:.4rem 0 0">Remettez les éléments dans l\'ordre avec les flèches, du premier au dernier.</p>' +
+      h += '</ol><p class="muted" style="font-size:.82rem;margin:.4rem 0 0">Faites glisser les éléments, ou utilisez les flèches, pour les remettre dans l\'ordre, du premier au dernier.</p>' +
            '<p class="ordre-annonce" aria-live="polite" style="position:absolute;left:-9999px"></p>';
     } else {
       var t = trousEnonce(q.enonce), choix = (pr && pr.trous) || [];
@@ -1850,6 +1876,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
         if (annonce) annonce.textContent = li.querySelector('.txt').textContent + ' : position ' +
           (Array.prototype.indexOf.call(ol.children, li) + 1);
       });
+      glisserOrdre(ol);
     });
   }
   function lireComposee(q) {
@@ -1895,6 +1922,156 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
     return h + '</ul>';
   }
   function ligneSource(d) { return d.source ? '<span class="muted source">Source : ' + echappe(d.source) + '</span>' : ''; }
+
+  /* --- Glisser-déposer : remise en ordre et tri en colonnes ---
+     Tout se fait aussi sans glisser : flèches pour l'ordre, toucher une
+     carte puis sa colonne pour le tri. Le glisser passe par les
+     événements « pointer » : souris, doigt et stylet. */
+  function fantomeDe(el, ev) {
+    var r = el.getBoundingClientRect(), f = el.cloneNode(true);
+    f.classList.add('glisse-fantome');
+    f.style.width = r.width + 'px'; f.style.left = r.left + 'px'; f.style.top = r.top + 'px';
+    document.body.appendChild(f);
+    return { el: f, dx: ev.clientX - r.left, dy: ev.clientY - r.top };
+  }
+  function glisserOrdre(ol) {
+    var li = null, f = null, x0 = 0, y0 = 0, bouge = false;
+    ol.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0 || (ev.target.closest && ev.target.closest('button'))) return;
+      li = ev.target.closest && ev.target.closest('li');
+      if (!li || li.parentNode !== ol) { li = null; return; }
+      x0 = ev.clientX; y0 = ev.clientY; bouge = false;
+    });
+    ol.addEventListener('pointermove', function (ev) {
+      if (!li) return;
+      if (!bouge) {
+        if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 6) return;
+        bouge = true; f = fantomeDe(li, ev); li.classList.add('saisi');
+        try { ol.setPointerCapture(ev.pointerId); } catch (e) {}
+      }
+      ev.preventDefault();
+      f.el.style.left = (ev.clientX - f.dx) + 'px'; f.el.style.top = (ev.clientY - f.dy) + 'px';
+      var autres = Array.prototype.filter.call(ol.children, function (x) { return x !== li; }), avant = null;
+      for (var i = 0; i < autres.length; i++) {
+        var b = autres[i].getBoundingClientRect();
+        if (ev.clientY < b.top + b.height / 2) { avant = autres[i]; break; }
+      }
+      if (avant) { if (li.nextElementSibling !== avant) ol.insertBefore(li, avant); }
+      else if (ol.lastElementChild !== li) ol.appendChild(li);
+      rangerOrdre(ol);
+    });
+    function fin() {
+      if (!li) return;
+      if (bouge) {
+        li.classList.remove('saisi'); if (f) f.el.remove();
+        var annonce = ol.parentNode.querySelector('.ordre-annonce');
+        if (annonce) annonce.textContent = li.querySelector('.txt').textContent + ' : position ' +
+          (Array.prototype.indexOf.call(ol.children, li) + 1);
+      }
+      f = null; li = null; rangerOrdre(ol);
+    }
+    ol.addEventListener('pointerup', fin);
+    ol.addEventListener('pointercancel', fin);
+  }
+
+  /* Tri en colonnes : rendu déclaré par l'étape, regle.colonnes = [noms
+     de groupes]. Chaque carte reste une question à réponse unique dont
+     les propositions sont les colonnes ; la réponse est le bouton radio
+     caché de la carte, lu comme pour toute question unique. */
+  function saisieTri(liste, numero) {
+    var cols = liste[0].propositions || [], h = '<div class="tri" data-tri>';
+    h += '<p class="muted" style="font-size:.82rem;margin:.2rem 0 .5rem">Glissez chaque carte dans la bonne colonne, ' +
+         'ou touchez une carte puis la colonne. Touchez une carte déjà placée pour la déplacer.</p>';
+    h += '<div class="tri-bac tri-zone" data-col="" tabindex="0" aria-label="Cartes à classer">';
+    liste.forEach(function (q) {
+      h += '<div class="tri-carte" role="button" tabindex="0" aria-pressed="false" data-ref="' + echappe(q.ref) + '">' +
+           '<span class="num">' + numero(q) + '.</span><span class="txt">' + echappe(q.enonce) + '</span>';
+      cols.forEach(function (o, j) {
+        var val = (o && typeof o === 'object') ? o.cle : j;
+        h += '<input type="radio" name="' + echappe(q.ref) + '" value="' + echappe(String(val)) + '">';
+      });
+      h += '</div>';
+    });
+    h += '</div><div class="tri-cols">';
+    cols.forEach(function (o, j) {
+      var txt = (o && typeof o === 'object') ? o.texte : o;
+      var val = (o && typeof o === 'object') ? o.cle : j;
+      h += '<div class="tri-col"><h4>' + echappe(String(txt)) + '</h4>' +
+           '<div class="tri-zone" data-col="' + echappe(String(val)) + '" tabindex="0" aria-label="Colonne ' +
+           echappe(String(txt)) + '"></div></div>';
+    });
+    return h + '</div><p class="tri-annonce" aria-live="polite" style="position:absolute;left:-9999px"></p></div>';
+  }
+  function brancherTri(racine) {
+    Array.prototype.forEach.call(racine.querySelectorAll('[data-tri]'), function (bloc) {
+      var annonce = bloc.querySelector('.tri-annonce');
+      function choisie() { return bloc.querySelector('.tri-carte[aria-pressed="true"]'); }
+      function choisir(c) {
+        Array.prototype.forEach.call(bloc.querySelectorAll('.tri-carte'), function (x) {
+          x.setAttribute('aria-pressed', String(x === c));
+        });
+      }
+      function placer(c, zone) {
+        zone.appendChild(c);
+        var col = zone.getAttribute('data-col');
+        Array.prototype.forEach.call(c.querySelectorAll('input'), function (i) { i.checked = (col !== '' && i.value === col); });
+        choisir(null);
+        if (annonce) annonce.textContent = c.querySelector('.txt').textContent + ' : ' +
+          (col === '' ? 'remise dans les cartes à classer' : 'placée dans ' + zone.getAttribute('aria-label'));
+      }
+      bloc.addEventListener('click', function (ev) {
+        if (bloc._glisse) { bloc._glisse = false; return; }
+        var c = ev.target.closest && ev.target.closest('.tri-carte');
+        if (c) { choisir(c.getAttribute('aria-pressed') === 'true' ? null : c); return; }
+        var z = ev.target.closest && ev.target.closest('.tri-zone');
+        if (z && choisie()) placer(choisie(), z);
+      });
+      bloc.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        var c = ev.target.closest && ev.target.closest('.tri-carte'), z = ev.target.classList && ev.target.classList.contains('tri-zone') ? ev.target : null;
+        if (c) { ev.preventDefault(); choisir(c.getAttribute('aria-pressed') === 'true' ? null : c); }
+        else if (z && choisie()) { ev.preventDefault(); placer(choisie(), z); }
+      });
+      /* Glisser une carte vers une colonne */
+      var carte = null, f = null, x0 = 0, y0 = 0, bouge = false, survol = null;
+      bloc.addEventListener('pointerdown', function (ev) {
+        if (ev.button !== 0) return;
+        carte = ev.target.closest && ev.target.closest('.tri-carte');
+        if (!carte) return;
+        x0 = ev.clientX; y0 = ev.clientY; bouge = false;
+      });
+      bloc.addEventListener('pointermove', function (ev) {
+        if (!carte) return;
+        if (!bouge) {
+          if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 6) return;
+          bouge = true; f = fantomeDe(carte, ev); carte.classList.add('saisie');
+          try { bloc.setPointerCapture(ev.pointerId); } catch (e) {}
+        }
+        ev.preventDefault();
+        f.el.style.left = (ev.clientX - f.dx) + 'px'; f.el.style.top = (ev.clientY - f.dy) + 'px';
+        var sous = document.elementFromPoint(ev.clientX, ev.clientY);
+        var z = sous && sous.closest ? sous.closest('.tri-zone') : null;
+        if (z && !bloc.contains(z)) z = null;
+        if (survol !== z) {
+          if (survol) survol.classList.remove('cible');
+          if (z) z.classList.add('cible');
+          survol = z;
+        }
+      });
+      function fin() {
+        if (!carte) return;
+        if (bouge) {
+          carte.classList.remove('saisie'); if (f) f.el.remove();
+          if (survol) { survol.classList.remove('cible'); placer(carte, survol); }
+          bloc._glisse = true;
+          setTimeout(function () { bloc._glisse = false; }, 0);
+        }
+        carte = null; f = null; survol = null;
+      }
+      bloc.addEventListener('pointerup', fin);
+      bloc.addEventListener('pointercancel', fin);
+    });
+  }
 
   /* --- Memory (regle.rendu = 'memory', étape d'entraînement) ---
      Les cartes viennent d'une question d'appariement : chaque élément de
