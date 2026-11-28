@@ -262,6 +262,104 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
     .atelier .eyebrow { margin: 0 0 .35rem; }
     .atelier-consigne { margin: 0; font-size: .95rem; line-height: 1.55; white-space: pre-line; }
 
+    /* Consignes et corrigés riches (28/11/2026) : un texte qui commence par « < »
+       est du HTML assaini (balises de mise en forme et attribut class seulement). */
+    .atelier.atelier-riche { background: transparent; border-left: 0; padding: 0; }
+    .atelier-consigne.riche, .corrige .riche { white-space: normal; }
+    .corrige .riche { display: block; margin-top: .6rem; color: var(--texte, #3C3C3C); }
+    .riche .cas, .riche .cas-card { margin-bottom: 0; }
+    .corrige .riche li { border-left: 0; padding: 0; margin-bottom: .45rem; font-size: inherit; }
+    .fiche-vs, .fiche-obj { font-size: .95rem; line-height: 1.5; color: #1a1a18; }
+    @media (max-width: 700px) { .fiche-vs .produits { grid-template-columns: 1fr; } .fiche-vs .col-client { border-right: 0; } }
+    .fiche-vs .cas{background: white; border: 1px solid #c8dfd2; border-radius: 14px; margin-bottom: 22px; overflow: hidden;}
+    .fiche-vs .cas-head{background: #f0faf5; padding: 12px 18px; border-bottom: 1px solid #c8dfd2; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;}
+    .fiche-vs .cas-num{background: #2c7a50; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: Georgia, serif; font-weight: 700; font-size: 14px; flex-shrink: 0;}
+    .fiche-vs .cas-brand{font-family: Georgia, serif; font-weight: 700; font-size: 17px; color: #1a1a18; flex: 1;}
+    .fiche-vs .cas-tag{font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 10px; letter-spacing: .4px; text-transform: uppercase; background: #f4ecf6; color: #5a1a7a;}
+    .fiche-vs .produits{display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-bottom: 1px solid #e8efea;}
+    .fiche-vs .col{padding: 16px 18px;}
+    .fiche-vs .col-client{background: #fafcfb; border-right: 1px solid #e8efea;}
+    .fiche-vs .col-comp{background: #fffbfd;}
+    .fiche-vs .col-label{font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px;}
+    .fiche-vs .col-client .col-label{color: #2c7a50;}
+    .fiche-vs .col-comp .col-label{color: #7a3b8c;}
+    .fiche-vs .produit{background: white; border: 1px solid #e0e4e0; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; font-size: 12.5px;}
+    .fiche-vs .produit:last-child{margin-bottom: 0;}
+    .fiche-vs .produit-name{font-weight: 700; color: #1a1a18; margin-bottom: 4px; font-size: 13px;}
+    .fiche-vs .produit-price{font-family: Georgia, serif; font-weight: 700; color: #2c7a50; font-size: 15px; margin-bottom: 6px;}
+    .fiche-vs .col-comp .produit-price{color: #7a3b8c;}
+    .fiche-vs .produit-desc{font-size: 11.5px; color: #5a6661; line-height: 1.5;}
+    .fiche-vs .produit-tags{margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px;}
+    .fiche-vs .produit-tag{background: #f4faf7; color: #2c7a50; font-size: 10px; padding: 2px 7px; border-radius: 8px; font-weight: 600;}
+    .fiche-vs .col-comp .produit-tag{background: #f4ecf6; color: #5a1a7a;}
+    .fiche-vs .promo-banner{background: linear-gradient(90deg, #fef3d4, #fef9e7); color: #8a6a1a; font-weight: 700; font-size: 11.5px; padding: 6px 10px; border-radius: 6px; margin-top: 8px; text-align: center; border: 1px dashed #d4a045;}
+    .fiche-vs .hint{background: #fffbf0; border-left: 3px solid #d4a045; padding: 10px 14px; margin: 12px 18px; font-size: 12px; color: #6a5018; border-radius: 6px; line-height: 1.55;}
+    .fiche-vs .hint strong{color: #8a6a1a;}
+    .fiche-vs .corr-title{font-family: Georgia, serif; font-weight: 700; font-size: 15px; color: #2c7a50; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;}
+    .fiche-vs .corr-block{background: white; border: 1px solid #c8dfd2; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;}
+    .fiche-vs .corr-block-label{font-size: 10px; font-weight: 700; color: #2c7a50; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px;}
+    .fiche-vs .corr-script{font-family: Georgia, serif; font-size: 12.5px; line-height: 1.7; color: #1a1a18;}
+    .fiche-vs .corr-script .who-c{color: #2c7a50; font-weight: 700; font-style: normal;}
+    .fiche-vs .corr-script .who-p{color: #7a3b8c; font-weight: 700; font-style: normal;}
+    .fiche-vs .corr-script .line{margin-bottom: 8px;}
+    .fiche-vs .corr-script em{color: #5a6661; font-size: 11.5px;}
+    .fiche-vs .corr-key{background: white; border: 1px solid #d8c8e8; border-left: 3px solid #7a3b8c; border-radius: 6px; padding: 10px 14px; margin-bottom: 10px; font-size: 12px; color: #2a1a3a;}
+    .fiche-vs .corr-key-title{font-size: 10px; font-weight: 700; color: #7a3b8c; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 5px;}
+    .fiche-vs .corr-key ul{margin: 4px 0 0; padding-left: 20px;}
+    .fiche-vs .corr-key li{margin-bottom: 4px; line-height: 1.5;}
+    .fiche-vs .corr-badge{display: inline-flex; align-items: center; gap: 4px; background: #2c7a50; color: white; font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 10px; letter-spacing: .4px;}
+    .fiche-obj .cas-card{background: white; border: 1px solid #c8dfd2; border-radius: 14px; margin-bottom: 22px; overflow: hidden;}
+    .fiche-obj .cas-head{background: linear-gradient(90deg, #1a4a2c, #2c7a50); padding: 14px 22px; display: flex; align-items: center; gap: 18px;}
+    .fiche-obj .cas-num{background: white; color: #1a4a2c; font-family: Georgia, serif; font-weight: 700; font-size: 14px; padding: 5px 14px; border-radius: 14px; flex-shrink: 0; letter-spacing: 1px;}
+    .fiche-obj .cas-brand-block{flex: 1; min-width: 0; color: white;}
+    .fiche-obj .cas-brand{font-family: Georgia, serif; font-size: 22px; font-weight: 700; letter-spacing: 1.5px; line-height: 1.2;}
+    .fiche-obj .cas-brand-tag{font-size: 11.5px; color: #ddefe5; font-style: italic; margin-top: 2px;}
+    .fiche-obj .context-block{padding: 14px 22px; background: #fafcfb; border-bottom: 1px solid #e8efea;}
+    .fiche-obj .context-label{font-size: 10px; font-weight: 700; color: #5a6661; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px;}
+    .fiche-obj .context-text{font-size: 13.5px; color: #1a1a18; line-height: 1.65;}
+    .fiche-obj .objection-block{padding: 14px 22px; background: linear-gradient(90deg, #fdf4f3, #faecea); border-left: 4px solid #c44a3a; border-bottom: 1px solid #e8efea;}
+    .fiche-obj .objection-label{font-size: 10px; font-weight: 700; color: #c44a3a; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 5px;}
+    .fiche-obj .objection-quote{font-family: Georgia, serif; font-style: italic; font-size: 17px; color: #5a2a20; font-weight: 700; margin-bottom: 4px;}
+    .fiche-obj .objection-type{font-size: 11.5px; color: #8a4a3a; font-style: italic;}
+    .fiche-obj .products-block{padding: 14px 22px; background: white; border-bottom: 1px solid #e8efea;}
+    .fiche-obj .products-label{font-size: 10px; font-weight: 700; color: #5a6661; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px;}
+    .fiche-obj .produits-list{display: flex; flex-direction: column; gap: 5px;}
+    .fiche-obj .produit{display: flex; align-items: center; gap: 12px; padding: 9px 13px; background: #fafcfb; border: 1px solid #e0e8e2; border-radius: 7px; font-size: 12.5px;}
+    .fiche-obj .produit.main{background: #f4faf7; border-color: #2c7a50; border-width: 1.5px;}
+    .fiche-obj .produit.pack{background: linear-gradient(90deg, #fdf9f0, #fef5e0); border-color: #d4a045; border-width: 1.5px;}
+    .fiche-obj .produit.service{opacity: 0.85; font-size: 11.5px;}
+    .fiche-obj .produit.option{background: #f4ecf6; border-color: #7a3b8c;}
+    .fiche-obj .produit.offer{background: linear-gradient(90deg, #fdf9f0, #fef5e0); border-color: #d4a045;}
+    .fiche-obj .produit-info{flex: 1; min-width: 0;}
+    .fiche-obj .produit-name{font-weight: 700; color: #1a1a18;}
+    .fiche-obj .produit.main .produit-name{color: #1a4a2c;}
+    .fiche-obj .produit.option .produit-name{color: #5a1a7a;}
+    .fiche-obj .produit-desc{font-size: 11px; color: #5a6661; font-style: italic; margin-top: 2px;}
+    .fiche-obj .produit-price{font-family: Georgia, serif; font-weight: 700; font-size: 14px; color: #2c7a50; flex-shrink: 0; white-space: nowrap;}
+    .fiche-obj .produit.option .produit-price{color: #7a3b8c;}
+    .fiche-obj .produit.pack .produit-price, .fiche-obj .produit.offer .produit-price{color: #8a6a1a;}
+    .fiche-obj .produit.service .produit-price{color: #888; font-size: 11.5px;}
+    .fiche-obj .corr-title{font-family: Georgia, serif; font-weight: 700; font-size: 16px; color: #2c7a50; margin-bottom: 14px;}
+    .fiche-obj .corr-block{background: white; border: 1px solid #e0e8e2; border-radius: 9px; padding: 13px 16px; margin-bottom: 12px;}
+    .fiche-obj .corr-block.green{border-color: #c8dfd2; background: linear-gradient(180deg, white, #f4faf7);}
+    .fiche-obj .corr-block-label{font-size: 10.5px; font-weight: 700; color: #2c7a50; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 9px; display: flex; align-items: center; gap: 6px;}
+    .fiche-obj .corr-text{font-family: Georgia, serif; font-size: 13px; line-height: 1.7; color: #1a1a18;}
+    .fiche-obj .corr-text strong{color: #2c7a50; font-style: normal; background: #ddefe5; padding: 1px 6px; border-radius: 4px; font-size: 12.5px;}
+    .fiche-obj .corr-supp-title{display: flex; align-items: center; gap: 10px; font-family: Georgia, serif; font-size: 14.5px; color: #1a1a18; margin-bottom: 12px; flex-wrap: wrap;}
+    .fiche-obj .corr-supp-type{background: #2c7a50; color: white; font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 10px; letter-spacing: 1px; text-transform: uppercase; font-family: system-ui;}
+    .fiche-obj .cabp-block{display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px;}
+    .fiche-obj .cabp-row{display: flex; align-items: flex-start; gap: 10px; background: #fafcfb; border-radius: 7px; padding: 8px 12px; border-left: 3px solid #4a9a72;}
+    .fiche-obj .cabp-letter{background: #4a9a72; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: Georgia, serif; font-weight: 700; font-size: 14px; flex-shrink: 0;}
+    .fiche-obj .cabp-content{flex: 1; min-width: 0;}
+    .fiche-obj .cabp-label{font-size: 9.5px; font-weight: 700; color: #2c7a50; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;}
+    .fiche-obj .cabp-text{font-family: Georgia, serif; font-size: 12.5px; color: #1a1a18; line-height: 1.55;}
+    .fiche-obj .engagement-block{background: #2c7a50; border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; gap: 12px;}
+    .fiche-obj .engagement-label{font-size: 10px; font-weight: 700; color: #ddefe5; text-transform: uppercase; letter-spacing: 1px; flex-shrink: 0;}
+    .fiche-obj .engagement-text{font-family: Georgia, serif; font-style: italic; font-size: 14px; color: white; font-weight: 700;}
+    .fiche-obj .corr-note{background: #fdf9f0; border-left: 3px solid #d4a045; border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #2a1a3a; line-height: 1.6;}
+    .fiche-obj .corr-note-title{font-size: 10px; font-weight: 700; color: #8a6a1a; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 4px;}
+    .fiche-obj .corr-note strong{color: #5a1a7a;}
+
     .facultative { display: inline-block; margin-left: .45rem; padding: .05rem .4rem;
                    font-size: .68rem; font-weight: 600; letter-spacing: .04em;
                    text-transform: none; color: var(--gris-moyen, #74808E);
@@ -520,6 +618,53 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
     return String(t == null ? '' : t)
       .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
       .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  /* Texte riche (28/11/2026) : une consigne ou une explication qui commence
+     par « < » est du HTML de mise en forme, rendu après assainissement —
+     balises de structure et de mise en forme seulement, attribut class seul,
+     tout le reste (script, style, liens, événements) est retiré. */
+  function estRiche(t) { return /^\s*</.test(String(t == null ? '' : t)); }
+  var BALISES_RICHES = { DIV:1, SPAN:1, P:1, STRONG:1, EM:1, B:1, I:1, U:1, S:1, DEL:1, BR:1, UL:1, OL:1, LI:1,
+                         H4:1, H5:1, TABLE:1, THEAD:1, TBODY:1, TR:1, TH:1, TD:1 };
+  function riche(t) {
+    if (!estRiche(t)) return echappe(t);
+    var doc = new DOMParser().parseFromString('<div>' + t + '</div>', 'text/html');
+    var racine = doc.body.firstChild;
+    (function nettoie(n) {
+      Array.prototype.slice.call(n.childNodes).forEach(function (c) {
+        if (c.nodeType === 3) return;
+        if (c.nodeType !== 1 || /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META|TEMPLATE|SVG|MATH|FORM|INPUT|TEXTAREA|BUTTON|IMG|A)$/i.test(c.tagName)) {
+          n.removeChild(c); return;
+        }
+        nettoie(c);
+        if (!BALISES_RICHES[c.tagName]) {
+          while (c.firstChild) n.insertBefore(c.firstChild, c);
+          n.removeChild(c); return;
+        }
+        Array.prototype.slice.call(c.attributes).forEach(function (a) {
+          if (a.name !== 'class') c.removeAttribute(a.name);
+        });
+      });
+    })(racine);
+    return racine.innerHTML;
+  }
+  function texteBrut(t) {
+    if (!estRiche(t)) return t;
+    var d = new DOMParser().parseFromString(String(t).replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(div|p|li|h4|h5|tr)>/gi, '</$1>\n'), 'text/html');
+    return d.body.textContent.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  }
+  function explication(t, avecSaut) {
+    if (!t) return '';
+    return estRiche(t) ? '<div class="riche">' + riche(t) + '</div>'
+                       : (avecSaut ? '<br>' : '') + '<span class="muted">' + echappe(t) + '</span>';
+  }
+  /* Amorce d'une zone de rédaction : regle.amorces[ref de la question], sinon
+     regle.amorce, sinon « Votre réponse ». Elle montre la forme attendue. */
+  function amorce(e, q) {
+    var r = (e && e.regle) || {};
+    var t = (r.amorces && r.amorces[q.ref]) || r.amorce || 'Votre réponse';
+    return echappe(t).replace(/\n/g, '&#10;');
   }
   function dateLongue(iso) {
     var d = new Date(iso + 'T12:00:00');
@@ -1648,9 +1793,11 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
           if (q.groupe !== groupeCourant || q.consigne !== consigneCourante) {
             groupeCourant = q.groupe; consigneCourante = q.consigne;
             if (q.groupe || q.consigne) {
-              h += '<div class="atelier">' +
-                   (q.groupe ? '<p class="eyebrow">' + echappe(q.groupe) + '</p>' : '') +
-                   (q.consigne ? '<p class="atelier-consigne">' + echappe(q.consigne) + '</p>' : '') +
+              h += '<div class="atelier' + (estRiche(q.consigne) ? ' atelier-riche' : '') + '">' +
+                   (q.groupe && !estRiche(q.consigne) ? '<p class="eyebrow">' + echappe(q.groupe) + '</p>' : '') +
+                   (q.consigne ? (estRiche(q.consigne)
+                     ? '<div class="atelier-consigne riche">' + riche(q.consigne) + '</div>'
+                     : '<p class="atelier-consigne">' + echappe(q.consigne) + '</p>') : '') +
                    '</div>';
             }
           }
@@ -1667,7 +1814,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
           if (q.type === 'appariement' || q.type === 'ordre' || q.type === 'trous') {
             h += saisieComposee(q);
           } else if (q.type === 'ouverte') {
-            h += '<textarea name="' + echappe(q.ref) + '" placeholder="Votre réponse"></textarea>';
+            h += '<textarea name="' + echappe(q.ref) + '" placeholder="' + amorce(e, q) + '"></textarea>';
           } else if (q.type === 'numerique') {
             h += '<input type="text" inputmode="decimal" name="' + echappe(q.ref) +
                  '" placeholder="Montant, sans le symbole €" style="max-width:16rem">';
@@ -2230,7 +2377,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
             }).join('\n') + '</span>';
           }
           if (texte) h += '<span class="texte-stagiaire"><em>Votre texte :</em>\n' + echappe(texte) + '</span>';
-          h += (d.explication ? '<br><span class="muted">' + echappe(d.explication) + '</span>' : '') + '</li>';
+          h += explication(d.explication, true) + '</li>';
           return;
         }
         /* Appariement, ordre, trous : points partiels possibles. */
@@ -2240,7 +2387,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
           h += '<li class="' + (po >= pt ? 'juste' : (po > 0 ? 'partiel' : 'faux')) + '"><strong>' + echappe(enonceAff) + '</strong> — ' +
                d.justes + ' sur ' + d.sur + ' · ' + String(po).replace('.', ',') + ' / ' + String(pt).replace('.', ',') +
                ' point' + (pt > 1 ? 's' : '') + corrigeCompose(d) +
-               (d.explication ? '<span class="muted">' + echappe(d.explication) + '</span>' : '') + ligneSource(d) + '</li>';
+               explication(d.explication, false) + ligneSource(d) + '</li>';
           return;
         }
         /* Rédaction corrigée par éléments attendus : le serveur dit ce qui a
@@ -2255,7 +2402,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
                (d.trouves || []).map(function (x) { return '<li>✓ ' + echappe(x) + '</li>'; }).join('') +
                (d.manquants || []).map(function (x) { return '<li>✗ ' + echappe(x) + ' — absent de votre réponse</li>'; }).join('') +
                '</ul>';
-          h += (d.explication ? '<span class="muted">' + echappe(d.explication) + '</span>' : '') + ligneSource(d) + '</li>';
+          h += explication(d.explication, false) + ligneSource(d) + '</li>';
           return;
         }
         /* Auto-évaluation : en mode autonome, les points de la réponse modèle
@@ -2265,7 +2412,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
              (d.juste === true ? ' — réponse correcte' : d.juste === false ? ' — réponse incorrecte'
                : autonome ? ' — comparez votre texte à la réponse modèle' : ' — à corriger par le formateur') +
              (autonome && texte ? '<span class="texte-stagiaire"><em>Votre texte :</em>\n' + echappe(texte) + '</span>' : '') +
-             (d.explication ? '<br><span class="muted">' + echappe(d.explication) + '</span>' : '') + ligneSource(d) +
+             explication(d.explication, true) + ligneSource(d) +
              (aCocher ? '<div class="autoeval"><p class="eyebrow">Cochez les points que votre réponse contenait</p>' +
                aCocher.map(function (x) { return '<label><input type="checkbox" class="autoeval-case"> ' + echappe(x) + '</label>'; }).join('') +
                '<p class="muted autoeval-bilan" style="font-size:.85rem"></p></div>' : '') + '</li>';
