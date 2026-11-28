@@ -265,6 +265,24 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
     /* Consignes et corrigés riches (28/11/2026) : un texte qui commence par « < »
        est du HTML assaini (balises de mise en forme et attribut class seulement). */
     .atelier.atelier-riche { background: transparent; border-left: 0; padding: 0; }
+    /* Saisie en dialogue (28/11/2026) : une réplique par ligne, le conseiller
+       à gauche, le client à l'extrême droite ; Entrée passe la parole. */
+    .dialogue { border: 1px solid var(--trame, #E8DCE5); border-radius: 10px; background: #fff;
+                padding: .7rem .8rem .5rem; display: flex; flex-direction: column; gap: .45rem; }
+    .dlg-ligne { display: flex; align-items: flex-start; gap: .6rem; width: 88%; }
+    .dlg-ligne.cote-1 { flex-direction: row-reverse; align-self: flex-end; }
+    .dlg-role { flex: 0 0 auto; font-weight: 800; padding-top: .45rem; cursor: pointer; user-select: none;
+                font-size: .92rem; white-space: nowrap; }
+    .dlg-ligne.cote-0 .dlg-role { color: #000; }
+    .dlg-ligne.cote-1 .dlg-role { color: #1E5AA8; }
+    .dlg-role::after { content: " :"; }
+    .dlg-ligne textarea.dlg-saisie { flex: 1 1 auto; min-width: 14rem; min-height: 2.4rem; height: 2.4rem;
+                resize: none; overflow: hidden; margin: 0; padding: .45rem .65rem; line-height: 1.45;
+                border-radius: 9px; }
+    .dlg-ligne.cote-0 textarea.dlg-saisie { background: #F7F7F7; }
+    .dlg-ligne.cote-1 textarea.dlg-saisie { background: #FBF3F8; }
+    .dlg-aide { margin: .2rem 0 0; font-size: .78rem; color: var(--gris-moyen, #8A7A85); }
+    @media (max-width: 640px) { .dlg-ligne { width: 100%; } .dlg-ligne textarea.dlg-saisie { min-width: 0; } }
     .atelier-consigne.riche, .corrige .riche { white-space: normal; }
     .corrige .riche { display: block; margin-top: .6rem; color: var(--texte, #3C3C3C); }
     .riche .cas, .riche .cas-card { margin-bottom: 0; }
@@ -659,6 +677,78 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
     return estRiche(t) ? '<div class="riche">' + riche(t) + '</div>'
                        : (avecSaut ? '<br>' : '') + '<span class="muted">' + echappe(t) + '</span>';
   }
+  /* Saisie en dialogue : regle.dialogues[ref] = [rôle du conseiller, rôle du client]
+     (ou regle.dialogue pour toutes les questions ouvertes de l'étape). La
+     réponse reste un texte « Rôle : réplique » par ligne, déposé dans la zone
+     cachée qui porte le nom de la question : correction, copie et export
+     n'y voient aucune différence. */
+  function rolesDialogue(e, q) {
+    var r = (e && e.regle) || {};
+    var d = (r.dialogues && r.dialogues[q.ref]) || r.dialogue;
+    return (d && d.length === 2) ? d : null;
+  }
+  function saisieDialogue(e, q, roles) {
+    var am = ((e.regle && e.regle.amorces && e.regle.amorces[q.ref]) || '').split('\n')
+      .map(function (l) { return l.replace(/^[^:]{1,30}:\s*/, ''); });
+    return '<div class="dialogue" data-ref="' + echappe(q.ref) + '" data-roles="' + echappe(JSON.stringify(roles)) +
+           '" data-amorces="' + echappe(JSON.stringify(am)) + '"></div>' +
+           '<p class="dlg-aide">Entrée : réplique suivante (la parole passe à l\'autre personne) · Maj + Entrée : retour à la ligne · ' +
+           'cliquez sur un nom pour changer de personne.</p>' +
+           '<textarea name="' + echappe(q.ref) + '" class="dlg-valeur" hidden></textarea>';
+  }
+  function brancherDialogues(p) {
+    Array.prototype.forEach.call(p.querySelectorAll('.dialogue'), function (box) {
+      var roles = JSON.parse(box.getAttribute('data-roles'));
+      var amorces = JSON.parse(box.getAttribute('data-amorces') || '[]');
+      var valeur = p.querySelector('textarea.dlg-valeur[name="' + box.getAttribute('data-ref') + '"]');
+      function ajuster(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+      function synchro() {
+        valeur.value = Array.prototype.map.call(box.querySelectorAll('.dlg-ligne'), function (l) {
+          var t = l.querySelector('textarea').value.trim();
+          return t ? roles[+l.getAttribute('data-cote')] + ' : ' + t : '';
+        }).filter(Boolean).join('\n');
+        majCompteur(valeur);
+      }
+      function poserCote(l, c) {
+        l.setAttribute('data-cote', c);
+        l.className = 'dlg-ligne cote-' + c;
+        l.querySelector('.dlg-role').textContent = roles[c];
+      }
+      function ligne(cote, apres) {
+        var l = document.createElement('div');
+        l.innerHTML = '<span class="dlg-role" title="Changer de personne"></span>' +
+                      '<textarea class="dlg-saisie" rows="1"></textarea>';
+        poserCote(l, cote);
+        var t = l.querySelector('textarea'), n = box.querySelectorAll('.dlg-ligne').length;
+        if (amorces[n]) t.placeholder = amorces[n];
+        if (r_correcteur === false) t.setAttribute('spellcheck', 'false');
+        box.insertBefore(l, apres ? apres.nextSibling : null);
+        l.querySelector('.dlg-role').addEventListener('click', function () {
+          poserCote(l, 1 - (+l.getAttribute('data-cote'))); synchro(); t.focus();
+        });
+        t.addEventListener('input', function () { ajuster(t); synchro(); });
+        t.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+            ev.preventDefault();
+            if (!t.value.trim()) return;
+            var suiv = ligne(1 - (+l.getAttribute('data-cote')), l);
+            suiv.querySelector('textarea').focus();
+          } else if (ev.key === 'Backspace' && !t.value && box.querySelectorAll('.dlg-ligne').length > 1) {
+            ev.preventDefault();
+            var prec = l.previousElementSibling || l.nextElementSibling;
+            box.removeChild(l); synchro();
+            var pt = prec.querySelector('textarea'); pt.focus();
+            pt.selectionStart = pt.selectionEnd = pt.value.length;
+          }
+        });
+        return l;
+      }
+      var r_correcteur = ((etat.courante && etat.courante.regle) || {}).correcteur;
+      ligne(0, null);
+      synchro();
+    });
+  }
+
   /* Amorce d'une zone de rédaction : regle.amorces[ref de la question], sinon
      regle.amorce, sinon « Votre réponse ». Elle montre la forme attendue. */
   function amorce(e, q) {
@@ -1814,7 +1904,9 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
           if (q.type === 'appariement' || q.type === 'ordre' || q.type === 'trous') {
             h += saisieComposee(q);
           } else if (q.type === 'ouverte') {
-            h += '<textarea name="' + echappe(q.ref) + '" placeholder="' + amorce(e, q) + '"></textarea>';
+            var roles = rolesDialogue(e, q);
+            h += roles ? saisieDialogue(e, q, roles)
+                       : '<textarea name="' + echappe(q.ref) + '" placeholder="' + amorce(e, q) + '"></textarea>';
           } else if (q.type === 'numerique') {
             h += '<input type="text" inputmode="decimal" name="' + echappe(q.ref) +
                  '" placeholder="Montant, sans le symbole €" style="max-width:16rem">';
@@ -1836,6 +1928,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
              '<span class="muted" style="font-size:.85rem">Une seule tentative est possible.</span></div></form>';
         p.innerHTML = h;
         initCompteurs(p);
+        brancherDialogues(p);
         brancherOrdre(p);
         brancherAppariement(p);
         brancherTri(p);
@@ -2492,6 +2585,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
        regle.hauteur_zone (en rem) agrandit la zone de saisie. */
     var r = (etat.courante && etat.courante.regle) || {};
     Array.prototype.forEach.call(p.querySelectorAll('textarea, input[type="text"]'), function (t) {
+      if (t.classList.contains('dlg-saisie')) return;
       if (r.correcteur === false) {
         t.setAttribute('spellcheck', 'false');
         t.setAttribute('autocorrect', 'off');
@@ -2502,7 +2596,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
         t.setAttribute('data-enable-grammarly', 'false');
       }
       if (t.tagName === 'TEXTAREA') {
-        if (r.hauteur_zone) t.style.minHeight = (+r.hauteur_zone) + 'rem';
+        if (r.hauteur_zone && !t.classList.contains('dlg-valeur')) t.style.minHeight = (+r.hauteur_zone) + 'rem';
         majCompteur(t);
       }
     });
@@ -2515,7 +2609,10 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
       var z = zoneReponse(ev.target);
       if (!z) return;
       ev.preventDefault();
-      if (z.tagName === 'TEXTAREA') majCompteur(z, true);
+      if (z.classList.contains('dlg-saisie')) {
+        var box = z.closest('.dialogue'), v = box && box.parentNode.querySelector('textarea.dlg-valeur[name="' + box.getAttribute('data-ref') + '"]');
+        if (v) majCompteur(v, true);
+      } else if (z.tagName === 'TEXTAREA') majCompteur(z, true);
     }, true);
   });
   ['copy', 'cut'].forEach(function (type) {
@@ -2527,7 +2624,7 @@ textarea:focus{border-color:var(--prune); outline:none; box-shadow:0 0 0 3px var
     if (zoneReponse(ev.target)) ev.preventDefault();
   }, true);
   document.addEventListener('input', function (ev) {
-    if (ev.target && ev.target.tagName === 'TEXTAREA' && ev.target.closest('#panneau')) majCompteur(ev.target);
+    if (ev.target && ev.target.tagName === 'TEXTAREA' && ev.target.closest('#panneau') && !ev.target.classList.contains('dlg-saisie')) majCompteur(ev.target);
   }, true);
 
   function alerte(p, texte) {
