@@ -114,6 +114,13 @@ tr.sorti td{color:var(--gris-moyen)}
 .compteur small{font-size:.85rem;color:var(--gris-moyen);font-weight:400}
 .ouverte{border-left:4px solid var(--prune)}
 .matrice{overflow-x:auto}
+.table-copie td{vertical-align:top}
+.ligne-correction td{background:var(--fond,#FAF6F8);padding-top:.35rem;padding-bottom:.6rem}
+.correction-question{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end}
+.correction-question label{display:flex;flex-direction:column;font-size:.78rem;color:var(--gris-moyen);gap:.2rem}
+.correction-question input[type=number]{width:7rem}
+.correction-question label.large{flex:1 1 18rem}
+.total-copie{margin:.8rem 0 0;font-size:.95rem}
 th.col-note{text-align:center}
 td.note{text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
 td.note.cliquable{cursor:pointer}
@@ -548,6 +555,7 @@ body.ag-ouvert{overflow:hidden}
         <div class="matrice" id="detail-matrice"></div>
         <div class="actions">
           <button class="btn btn-secondaire" id="btn-export-matrice">Exporter en CSV</button>
+          <button class="btn btn-secondaire" id="btn-export-pdf">Exporter en PDF</button>
           <button class="btn-mini" id="btn-fermer-matrice">Fermer</button>
         </div>
       </div>
@@ -633,20 +641,19 @@ body.ag-ouvert{overflow:hidden}
       <div class="carte" id="carte-copie" hidden>
         <h2 id="titre-copie">Copie</h2>
         <div id="detail-copie"></div>
-        <h3 id="titre-annotation">Annotation du formateur</h3>
+        <div id="msg-annotation"></div>
+        <h3 id="titre-annotation">Appréciation générale du formateur</h3>
         <p class="muted" id="portee-annotation"></p>
         <div id="annotations-existantes"></div>
         <div class="grille">
-          <div id="bloc-an-note"><label for="an-note" id="label-an-note">Note</label><input id="an-note" type="number" step="0.5" min="0"></div>
-          <div style="grid-column:span 2"><label for="an-commentaire">Commentaire</label>
-            <input id="an-commentaire" placeholder="Ce qui justifie la note"></div>
+          <div style="grid-column:span 3"><label for="an-commentaire">Commentaire sur l'ensemble de la copie</label>
+            <input id="an-commentaire" maxlength="1000" placeholder="Points forts, axes de progrès…"></div>
         </div>
         <div class="actions">
-          <button class="btn" id="btn-annoter">Enregistrer l'annotation</button>
+          <button class="btn" id="btn-annoter">Enregistrer le commentaire</button>
           <button class="btn btn-secondaire" id="btn-fermer-copie">Fermer</button>
-          <span class="muted">L'annotation s'ajoute, elle ne remplace rien.</span>
+          <span class="muted">Chaque commentaire s'ajoute, il ne remplace rien.</span>
         </div>
-        <div id="msg-annotation"></div>
       </div>
     </section>
 
@@ -1035,6 +1042,7 @@ body.ag-ouvert{overflow:hidden}
     $('#r-da').addEventListener('change', dessinerSynthese);
     $('#bas-resultats-test').addEventListener('change', dessinerSynthese);
     $('#btn-export-matrice').addEventListener('click', exporterMatrice);
+    $('#btn-export-pdf').addEventListener('click', exporterPdf);
     $('#btn-fermer-matrice').addEventListener('click', function () {
       $('#carte-matrice').hidden = true;
     });
@@ -2925,6 +2933,84 @@ body.ag-ouvert{overflow:hidden}
     });
   }
 
+  /* ------------------------------------------------------------------ *
+   * Copie d'un stagiaire (28/11/2026)
+   * Lue dans eval.tentatives (détail complet figé à la remise) et dans
+   * eval.recorrections (notes du formateur, question par question).
+   * Trois cas par question :
+   *  - autocorrection (attendu.correction = 'autonome') : rédaction
+   *    d'entraînement, ni notée ni à corriger ;
+   *  - correction automatique (juste vrai / faux, ou mots-clés) ;
+   *  - correction par le formateur : une note par question, avec son
+   *    commentaire, tracée dans eval.recorrections (une ligne par saisie,
+   *    la dernière fait foi). La note retenue alimente les résultats.
+   * ------------------------------------------------------------------ */
+  var COPIE = null;
+  function estAutonome(d) { return !!(d.attendu && d.attendu.correction === 'autonome'); }
+  function estCorrigeable(d) {
+    if (estAutonome(d)) return false;
+    return d.juste == null || d.points_obtenus != null ||
+           (d.attendu && (d.attendu.correction === 'formateur' || d.attendu.correction === 'elements'));
+  }
+  function nombre(x) { return String(Math.round(Number(x) * 100) / 100).replace('.', ','); }
+  function texteReponse(d) {
+    var v = d.donnee;
+    if (v == null) return '—';
+    if (typeof v === 'object') {
+      if (v.texte != null) return v.texte;
+      if (v.valeur != null) return v.valeur;
+      if (v.index != null) {
+        var p = d.propositions || [];
+        var lib = function (i) { var o = p[i]; return o == null ? 'choix ' + (i + 1) : (typeof o === 'object' ? (o.texte || o.cle) : o); };
+        return Array.isArray(v.index) ? v.index.map(lib).join(' + ') : lib(v.index);
+      }
+      return JSON.stringify(v);
+    }
+    return String(v);
+  }
+  function texteAttendu(d) {
+    var a = d.attendu || {};
+    if (estAutonome(d)) return 'Réponse modèle (vue par le stagiaire)';
+    if (a.correction === 'elements') {
+      var t = (d.trouves || []).length, m = (d.manquants || []).length;
+      return 'Mots-clés : ' + t + ' élément' + (t > 1 ? 's' : '') + ' trouvé' + (t > 1 ? 's' : '') +
+             (m ? ', ' + m + ' manquant' + (m > 1 ? 's' : '') + ' (' + (d.manquants || []).join(' ; ') + ')' : '');
+    }
+    if (a.correction === 'formateur') return 'Correction par le formateur';
+    if (a.correction === 'dictee') return 'Dictée corrigée automatiquement';
+    if (a.valeur != null) return String(a.valeur);
+    if (a.index != null) return texteReponse({ donnee: { index: a.index }, propositions: d.propositions });
+    if (a.texte != null) return a.texte;
+    return a.correction ? 'correction ' + a.correction : JSON.stringify(a);
+  }
+  /* Note retenue de la copie : même règle que la vue eval.v_notes_etape. */
+  function noteRetenue(c) {
+    var s = Number(c.score_auto) || 0, b = Number(c.bareme_total) || 0;
+    c.detail.forEach(function (d) {
+      var r = c.corrections[d.question];
+      if (!r) return;
+      s += Number(r.note_retenue) - (r.note_avant == null ? 0 : Number(r.note_avant));
+      if (r.note_avant == null) b += Number(d.points) || 0;
+    });
+    return { score: s, bareme: b, sur20: b > 0 ? s / b * 20 : null };
+  }
+  function lireCopie(tentative) {
+    return Promise.all([
+      lire('eval', 'tentatives?select=id,reponses,score_auto,bareme_total,soumise_le&id=eq.' + tentative),
+      lire('eval', 'annotations?select=note,commentaire,created_at,auteur_id&tentative_id=eq.' + tentative +
+                   '&order=created_at.desc'),
+      lire('eval', 'recorrections?select=question_ref,note_avant,note_retenue,motif,effectuee_le,auteur' +
+                   '&tentative_id=eq.' + tentative + '&order=effectuee_le.desc,id.desc')
+    ]).then(function (res) {
+      var t = (res[0] || [])[0];
+      if (!t) throw new Error('Copie introuvable.');
+      var corr = {};
+      (res[2] || []).forEach(function (r) { if (!corr[r.question_ref]) corr[r.question_ref] = r; });
+      return { id: t.id, soumise_le: t.soumise_le, score_auto: t.score_auto, bareme_total: t.bareme_total,
+               detail: (t.reponses && t.reponses.detail) || [], annotations: res[1] || [], corrections: corr };
+    });
+  }
+
   function ouvrirCopie(tentative) {
     copieCourante = tentative;
     var r = RESULTATS.filter(function (x) { return x.tentative === tentative; })[0] || {};
@@ -2932,63 +3018,105 @@ body.ag-ouvert{overflow:hidden}
       ' — ' + (r.intitule || r.etape || '');
     $('#carte-copie').hidden = false;
     $('#detail-copie').innerHTML = '<p class="muted">Chargement…</p>';
-    $('#an-note').value = ''; $('#an-commentaire').value = ''; $('#msg-annotation').innerHTML = '';
+    $('#an-commentaire').value = ''; $('#msg-annotation').innerHTML = '';
+    if ($('#an-note')) $('#an-note').value = '';
 
-    Promise.all([
-      lire('eval', 'v_copie?select=*&tentative=eq.' + tentative),
-      lire('eval', 'annotations?select=note,commentaire,created_at,auteur_id&tentative_id=eq.' +
-                   tentative + '&order=created_at.desc')
-    ]).then(function (res) {
-      var lignes = res[0] || [], notes = res[1] || [];
-      /* 28/11/2026 — Trois cas par question :
-         - autocorrection (attendu.correction = 'autonome') : rédaction d'entraînement
-           que le stagiaire compare seul à la réponse modèle ; ni notée ni à corriger ;
-         - correction automatique (juste vrai ou faux) ;
-         - correction par le formateur (juste nul) : l'annotation porte sur la copie
-           ENTIÈRE, toutes ces questions confondues — on l'affiche comme telle. */
-      function autonome(l) { var a = l.reponse_attendue; return !!(a && a.correction === 'autonome'); }
-      var notables = lignes.filter(function (l) { return !autonome(l); });
-      var aCorriger = notables.filter(function (l) { return l.juste == null; });
-      var sur = notables.reduce(function (s, l) { return s + (+l.points || 0); }, 0);
-      var noteePar = notes.some(function (a) { return a.note != null; });
-      var h = '<table><tr><th>Question</th><th>Réponse donnée</th><th>Attendue</th>' +
-              '<th>Correction</th><th>Points</th></tr>';
-      lignes.forEach(function (l) {
-        var auto = autonome(l);
-        h += '<tr><td>' + echappe(l.enonce || l.question) + '</td>' +
-             '<td style="white-space:pre-line">' + echappe(afficherJson(l.reponse_donnee)) + '</td>' +
-             '<td>' + (auto ? 'réponse modèle (vue par le stagiaire)' : echappe(afficherJson(l.reponse_attendue))) + '</td>' +
-             '<td>' + (auto ? '<span class="etat neutre">autocorrection</span>'
-                      : l.juste === true ? '<span class="etat ok">juste</span>'
-                      : l.juste === false ? '<span class="etat alerte">faux</span>'
-                      : noteePar ? '<span class="etat ok">notée avec la copie</span>'
-                      : '<span class="etat neutre">à corriger</span>') + '</td>' +
-             '<td>' + (auto ? 'non noté' : (l.points == null ? '—' : l.points)) + '</td></tr>';
-      });
-      var pluriel = aCorriger.length > 1 ? 's' : '';
-      if (!notables.length) {
-        $('#titre-annotation').textContent = 'Commentaire du formateur';
-        $('#portee-annotation').textContent = 'Exercice d\'entraînement en autocorrection : le stagiaire s\'est corrigé ' +
-          'seul à l\'aide de la réponse modèle. Il n\'y a pas de note à poser ; vous pouvez laisser un commentaire.';
-        $('#bloc-an-note').hidden = true;
-      } else {
-        $('#titre-annotation').textContent = 'Annotation du formateur';
-        $('#portee-annotation').textContent = aCorriger.length
-          ? 'La note porte sur la copie entière (' + aCorriger.length + ' question' + pluriel + ' à corriger' +
-            (notables.length > aCorriger.length ? ', ' + (notables.length - aCorriger.length) + ' corrigée(s) automatiquement' : '') +
-            '), pas sur une seule question.'
-          : 'Toutes les questions sont corrigées automatiquement ; une note du formateur remplacerait la note de la copie entière.';
-        $('#bloc-an-note').hidden = false;
-        $('#label-an-note').textContent = 'Note de la copie, sur ' + String(sur).replace('.', ',');
-        $('#an-note').max = sur;
-      }
-      $('#detail-copie').innerHTML = lignes.length ? h + '</table>'
-        : '<p class="muted">Aucun détail disponible pour cette copie.</p>';
-
-      dessinerAnnotations(notes);
-      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    lireCopie(tentative).then(function (c) {
+      COPIE = c;
+      dessinerCopie(c);
+      dessinerAnnotations(c.annotations);
     }).catch(function (e) {
       $('#detail-copie').innerHTML = '<div class="message err">' + echappe(e.message) + '</div>';
+    });
+  }
+
+  function dessinerCopie(c) {
+    var aCorriger = 0, corrigeables = 0, notables = 0;
+    var h = '<table class="table-copie"><tr><th>Question</th><th>Réponse donnée</th><th>Attendu</th>' +
+            '<th>Correction</th><th>Points</th></tr>';
+    c.detail.forEach(function (d, i) {
+      var auto = estAutonome(d), corrigeable = estCorrigeable(d), rc = c.corrections[d.question];
+      var pts = Number(d.points) || 0;
+      if (!auto) notables++;
+      if (corrigeable) corrigeables++;
+      var etatH, pointsH;
+      if (auto) {
+        etatH = '<span class="etat neutre">autocorrection</span>'; pointsH = 'non noté';
+      } else if (rc) {
+        etatH = '<span class="etat ok">corrigée par le formateur</span>';
+        pointsH = '<strong>' + nombre(rc.note_retenue) + '</strong> / ' + nombre(pts) +
+                  (rc.note_avant != null ? '<br><span class="muted" style="font-size:.8rem">auto : ' + nombre(rc.note_avant) + '</span>' : '');
+      } else if (d.points_obtenus != null) {
+        var po = Number(d.points_obtenus);
+        etatH = po >= pts ? '<span class="etat ok">juste</span>'
+              : po > 0 ? '<span class="etat attention">partiel</span>' : '<span class="etat alerte">faux</span>';
+        pointsH = nombre(po) + ' / ' + nombre(pts);
+      } else if (d.juste === true) {
+        etatH = '<span class="etat ok">juste</span>'; pointsH = nombre(pts) + ' / ' + nombre(pts);
+      } else if (d.juste === false) {
+        etatH = '<span class="etat alerte">faux</span>'; pointsH = '0 / ' + nombre(pts);
+      } else {
+        aCorriger++;
+        etatH = '<span class="etat neutre">à corriger</span>'; pointsH = '— / ' + nombre(pts);
+      }
+      h += '<tr><td><strong>' + (i + 1) + '.</strong> ' + echappe(d.enonce || d.question) + '</td>' +
+           '<td style="white-space:pre-line">' + echappe(texteReponse(d)) + '</td>' +
+           '<td>' + echappe(texteAttendu(d)) + '</td>' +
+           '<td>' + etatH + '</td><td style="white-space:nowrap">' + pointsH + '</td></tr>';
+      if (corrigeable) {
+        h += '<tr class="ligne-correction"><td colspan="5">' +
+             (rc ? '<p class="muted" style="margin:0 0 .4rem">Commentaire du formateur : « ' + echappe(rc.motif) +
+                   ' » — ' + echappe(String(rc.effectuee_le || '').slice(0, 16).replace('T', ' ')) + '</p>' : '') +
+             '<div class="correction-question">' +
+             '<label>Note de la question ' + (i + 1) + ' (sur ' + nombre(pts) + ')' +
+             '<input type="number" min="0" max="' + pts + '" step="0.25" data-note="' + echappe(d.question) + '"' +
+             (rc ? ' value="' + rc.note_retenue + '"' : '') + '></label>' +
+             '<label class="large">Commentaire<input type="text" maxlength="500" data-commentaire="' + echappe(d.question) +
+             '" placeholder="Ce qui justifie la note"></label>' +
+             '<button class="btn-mini" data-noter="' + echappe(d.question) + '">' + (rc ? 'Modifier la note' : 'Noter la question') + '</button>' +
+             '</div></td></tr>';
+      }
+    });
+    h += '</table>';
+    var n = noteRetenue(c);
+    if (notables) {
+      h += '<p class="total-copie">Note retenue de la copie : <strong>' + nombre(n.score) + ' / ' + nombre(n.bareme) + '</strong>' +
+           (n.sur20 != null ? ' — soit <strong>' + nombre(n.sur20) + ' / 20</strong>' : '') +
+           (aCorriger ? ' <span class="etat neutre">' + aCorriger + ' question' + (aCorriger > 1 ? 's' : '') +
+                        ' à corriger, non comptée' + (aCorriger > 1 ? 's' : '') + ' tant qu\'elle' + (aCorriger > 1 ? 's ne sont pas notées' : ' n\'est pas notée') + '</span>' : '') +
+           '</p>';
+    }
+    $('#detail-copie').innerHTML = c.detail.length ? h : '<p class="muted">Aucun détail disponible pour cette copie.</p>';
+    Array.prototype.forEach.call($('#detail-copie').querySelectorAll('[data-noter]'), function (b) {
+      b.addEventListener('click', function (ev) { ev.preventDefault(); noterQuestion(b.getAttribute('data-noter'), b); });
+    });
+    /* Appréciation générale : un commentaire sur l'ensemble de la copie. La
+       note se pose désormais question par question, au-dessus. */
+    $('#titre-annotation').textContent = 'Appréciation générale du formateur';
+    $('#portee-annotation').textContent = !notables
+      ? 'Exercice d\'entraînement en autocorrection : rien à noter. Vous pouvez laisser un commentaire.'
+      : corrigeables
+        ? 'Les notes se posent question par question, ci-dessus. Ce commentaire porte sur l\'ensemble de la copie.'
+        : 'Copie corrigée automatiquement. Ce commentaire porte sur l\'ensemble de la copie.';
+  }
+
+  function noterQuestion(ref, bouton) {
+    var zone = $('#detail-copie');
+    var champ = zone.querySelector('[data-note="' + ref + '"]');
+    var com = zone.querySelector('[data-commentaire="' + ref + '"]');
+    var note = champ.value.replace(',', '.');
+    if (note === '' || isNaN(Number(note))) { alerte('#msg-annotation', 'Saisissez une note pour cette question.'); champ.focus(); return; }
+    bouton.disabled = true; bouton.textContent = 'Enregistrement…';
+    appeler('eval', 'corriger_question', {
+      p_tentative: copieCourante, p_question: ref, p_note: Number(note), p_commentaire: (com.value || '').trim() || null
+    }).then(function () {
+      return lireCopie(copieCourante).then(function (c) {
+        COPIE = c; dessinerCopie(c); dessinerAnnotations(c.annotations);
+        alerte('#msg-annotation', 'Note enregistrée.', 'ok');
+      });
+    }).catch(function (e) {
+      alerte('#msg-annotation', e.message);
+      bouton.disabled = false; bouton.textContent = 'Noter la question';
     });
   }
 
@@ -3001,7 +3129,7 @@ body.ag-ouvert{overflow:hidden}
                  '<td>' + echappe(String(a.created_at || '').slice(0, 16).replace('T', ' ')) +
                  '</td></tr>';
         }).join('') + '</table>'
-      : '<p class="muted">Aucune annotation pour l\'instant.</p>';
+      : '<p class="muted">Aucun commentaire pour l\'instant.</p>';
   }
 
   function rechargerAnnotations(tentative) {
@@ -3029,16 +3157,9 @@ body.ag-ouvert{overflow:hidden}
   function annoter() {
     if (!copieCourante) return;
     if (!moi || !moi.id) { alerte('#msg-annotation', 'Fiche formateur introuvable.'); return; }
-    var note = $('#an-note').value;
+    var note = '';   /* la note se pose question par question (eval.corriger_question) */
     var commentaire = ($('#an-commentaire').value || '').trim();
-    if (note === '' && !commentaire) {
-      alerte('#msg-annotation', 'Une note, un commentaire, ou les deux.'); return;
-    }
-    if ($('#bloc-an-note').hidden) note = '';
-    var max = parseFloat($('#an-note').max);
-    if (note !== '' && !isNaN(max) && (Number(note) < 0 || Number(note) > max)) {
-      alerte('#msg-annotation', 'La note doit être comprise entre 0 et ' + String(max).replace('.', ',') + '.'); return;
-    }
+    if (!commentaire) { alerte('#msg-annotation', 'Saisissez un commentaire.'); return; }
     var b = $('#btn-annoter'); b.disabled = true; b.textContent = 'Enregistrement…';
     fetch(URL_PROJET + '/rest/v1/annotations', {
       method: 'POST',
@@ -3056,13 +3177,12 @@ body.ag-ouvert{overflow:hidden}
         throw new Error((d && (d.message || d.hint)) || ('Erreur ' + r.status));
       });
       var t = copieCourante;
-      $('#an-note').value = ''; $('#an-commentaire').value = '';
+      $('#an-commentaire').value = '';
       return rechargerAnnotations(t).then(function () {
-        ouvrirCopie(t);
-        alerte('#msg-annotation', 'Annotation enregistrée.', 'ok');
+        alerte('#msg-annotation', 'Commentaire enregistré.', 'ok');
       });
     }).catch(function (e) { alerte('#msg-annotation', e.message); })
-      .then(function () { b.disabled = false; b.textContent = "Enregistrer l'annotation"; });
+      .then(function () { b.disabled = false; b.textContent = 'Enregistrer le commentaire'; });
   }
 
   /* ------------------------------------------------------------------ *
@@ -3253,6 +3373,215 @@ body.ag-ouvert{overflow:hidden}
           $('#titre-copie').textContent = libelle;
         });
       });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Export PDF pour les financeurs (28/11/2026)
+   * Un relevé par groupe et par module : synthèse des notes, puis une
+   * section par stagiaire avec le détail de chaque copie remise — question,
+   * réponse donnée, correction, points, commentaires du formateur.
+   * Les bibliothèques (jsPDF + AutoTable) sont dans vendor/ et ne sont
+   * chargées qu'au clic : aucun poids ajouté à l'ouverture de la page.
+   * ------------------------------------------------------------------ */
+  function chargerScript(src) {
+    return new Promise(function (ok, ko) {
+      if (document.querySelector('script[data-src="' + src + '"]')) return ok();
+      var s = document.createElement('script');
+      s.src = src; s.setAttribute('data-src', src);
+      s.onload = function () { ok(); }; s.onerror = function () { ko(new Error('Chargement impossible : ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  /* Les polices standard du PDF ne connaissent que le jeu Windows-1252 :
+     on remplace le reste (flèches, coches, émojis, espaces fines). */
+  var CP1252 = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+  function pdfTexte(t, max) {
+    var s = String(t == null ? '' : t)
+      .replace(/[    ]/g, ' ')
+      .replace(/[→⇒➜]/g, '->').replace(/[←]/g, '<-').replace(/[✓✔]/g, 'v').replace(/[✗✘]/g, 'x')
+      .replace(/[≥]/g, '>=').replace(/[≤]/g, '<=').replace(/[≠]/g, '!=').replace(/[·]/g, '·');
+    s = Array.prototype.filter.call(s, function (ch) {
+      var c = ch.charCodeAt(0);
+      return c === 10 || (c >= 32 && c < 127) || (c >= 160 && c < 256) || CP1252.indexOf(ch) >= 0;
+    }).join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (max && s.length > max) s = s.slice(0, max) + ' […]';
+    return s;
+  }
+  function dateFr(iso, avecHeure) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() +
+           (avecHeure ? ' ' + p(d.getHours()) + 'h' + p(d.getMinutes()) : '');
+  }
+  function enLots(ids, n) { var l = []; for (var i = 0; i < ids.length; i += n) l.push(ids.slice(i, i + n)); return l; }
+
+  function lireCopiesEnLot(ids) {
+    if (!ids.length) return Promise.resolve({});
+    return Promise.all(enLots(ids, 60).map(function (lot) {
+      var liste = lot.join(',');
+      return Promise.all([
+        lire('eval', 'tentatives?select=id,reponses,score_auto,bareme_total,soumise_le&id=in.(' + liste + ')'),
+        lire('eval', 'annotations?select=tentative_id,note,commentaire,created_at&tentative_id=in.(' + liste + ')&order=created_at.asc'),
+        lire('eval', 'recorrections?select=tentative_id,question_ref,note_avant,note_retenue,motif,effectuee_le' +
+                     '&tentative_id=in.(' + liste + ')&order=effectuee_le.desc,id.desc')
+      ]);
+    })).then(function (lots) {
+      var copies = {};
+      lots.forEach(function (r) {
+        (r[0] || []).forEach(function (t) {
+          copies[t.id] = { id: t.id, soumise_le: t.soumise_le, score_auto: t.score_auto, bareme_total: t.bareme_total,
+                           detail: (t.reponses && t.reponses.detail) || [], annotations: [], corrections: {} };
+        });
+        (r[1] || []).forEach(function (a) { if (copies[a.tentative_id]) copies[a.tentative_id].annotations.push(a); });
+        (r[2] || []).forEach(function (c) {
+          var cp = copies[c.tentative_id];
+          if (cp && !cp.corrections[c.question_ref]) cp.corrections[c.question_ref] = c;
+        });
+      });
+      return copies;
+    });
+  }
+
+  function exporterPdf() {
+    if (!MATRICE.length) return;
+    var b = $('#btn-export-pdf'); b.disabled = true; b.textContent = 'Préparation du PDF…';
+    var p = pivoter();
+    var ids = [];
+    MATRICE.forEach(function (r) { if (r.tentative_id && ids.indexOf(r.tentative_id) < 0) ids.push(r.tentative_id); });
+    Promise.all([
+      chargerScript('vendor/jspdf.umd.min.js').then(function () { return chargerScript('vendor/jspdf.plugin.autotable.min.js'); }),
+      lireCopiesEnLot(ids)
+    ]).then(function (res) {
+      construirePdf(p, res[1]);
+    }).catch(function (e) {
+      alert('Export PDF impossible : ' + e.message);
+    }).then(function () { b.disabled = false; b.textContent = 'Exporter en PDF'; });
+  }
+
+  function construirePdf(p, copies) {
+    var jsPDF = window.jspdf.jsPDF;
+    /* Paysage dès que la synthèse dépasse 8 colonnes : sinon les notes se replient. */
+    var paysage = p.cols.length > 8;
+    var doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: paysage ? 'landscape' : 'portrait' });
+    var PRUNE = [94, 19, 73], PRUNE2 = [140, 30, 112], CLAIR = [244, 230, 238], GRIS = [60, 60, 60];
+    var L = paysage ? 297 : 210, H = paysage ? 210 : 297, M = 14, meta = MATRICE_META || {};
+    var k = (L - 2 * M) / 182;   /* facteur de largeur des colonnes du détail */
+    function n1(x) { return String(Math.round(Number(x) * 10) / 10).replace('.', ','); }
+    var r0 = MATRICE[0] || {};
+
+    function bandeau(titre, sous) {
+      doc.setFillColor.apply(doc, PRUNE); doc.rect(0, 0, L, 24, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+      doc.text('TMK Performances', M, 8);
+      doc.setFontSize(15); doc.text(pdfTexte(titre), M, 16);
+      if (sous) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(pdfTexte(sous), M, 21); }
+      doc.setTextColor.apply(doc, GRIS);
+    }
+    function piedDePages() {
+      var n = doc.getNumberOfPages();
+      for (var i = 1; i <= n; i++) {
+        doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(138, 122, 133);
+        doc.text('TMK Performances - N° Siret : 49841924100027 - Code NAF : 8559A', L / 2, H - 7, { align: 'center' });
+        doc.text('Page ' + i + ' / ' + n, L - M, H - 7, { align: 'right' });
+      }
+    }
+    var styleTable = {
+      theme: 'grid', margin: { left: M, right: M, bottom: 16 },
+      styles: { font: 'helvetica', fontSize: 8, cellPadding: 1.6, textColor: GRIS, lineColor: [232, 220, 229], lineWidth: 0.2, overflow: 'linebreak' },
+      headStyles: { fillColor: PRUNE, textColor: 255, fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [250, 246, 248] }
+    };
+    function table(opts) { doc.autoTable(Object.assign({}, styleTable, opts)); return doc.lastAutoTable.finalY; }
+
+    /* ---------- Page de synthèse ---------- */
+    bandeau('Relevé de résultats et de suivi', 'Dispositif d\'apprentissage à distance — traçabilité des évaluations');
+    var y = 32;
+    doc.setFontSize(9.5);
+    [['Action / groupe', meta.groupe || r0.groupe || ''],
+     ['Code analytique', meta.code || r0.code_analytique || ''],
+     ['Module', meta.da || r0.da_libelle || ''],
+     ['Stagiaires', String(p.lignes.length)],
+     ['Édité le', dateFr(new Date().toISOString(), true)]].forEach(function (l) {
+      doc.setFont('helvetica', 'bold'); doc.text(pdfTexte(l[0]) + ' :', M, y);
+      doc.setFont('helvetica', 'normal'); doc.text(pdfTexte(l[1]), M + 34, y); y += 5.2;
+    });
+    y += 2;
+    var tete = ['Stagiaire'].concat(p.cols.map(function (c) { return pdfTexte(c.colonne); }), ['Moyenne /20', 'Achevé']);
+    var corps = p.lignes.map(function (li) {
+      var points = 0, bareme = 0, nb = 0;
+      var cells = p.cols.map(function (c) {
+        var cel = li.cellules[c.id] || {};
+        if (cel.tentative) nb++;
+        if (cel.note != null) { points += Number(cel.score); bareme += Number(cel.bareme); return n1(cel.note); }
+        return cel.tentative ? 'remis' : '—';
+      });
+      return [pdfTexte((li.civilite ? li.civilite + ' ' : '') + li.nom + ' ' + li.prenom + (li.sorti ? ' (sorti)' : ''))]
+        .concat(cells, [bareme ? n1(points / bareme * 20) : '—', nb + ' / ' + p.cols.length]);
+    });
+    y = table({ startY: y, head: [tete], body: corps, styles: Object.assign({}, styleTable.styles, { halign: 'center' }),
+                columnStyles: { 0: { halign: 'left', cellWidth: 46 } }, headStyles: Object.assign({}, styleTable.headStyles, { halign: 'center' }) });
+    y += 5;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('Légende des colonnes', M, y); y += 1.5;
+    y = table({ startY: y, head: [['Colonne', 'Étape évaluée', 'Questions']],
+                body: p.cols.map(function (c) { return [pdfTexte(c.colonne), pdfTexte(c.titre), String(c.questions)]; }),
+                columnStyles: { 0: { cellWidth: 20 }, 2: { cellWidth: 22, halign: 'center' } } });
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5);
+    doc.text(pdfTexte('Notes sur 20, calculées au barème de chaque étape ; une note posée par le formateur remplace la note automatique de la question. ' +
+             '« remis » : copie remise sans note chiffrée (exercice en autocorrection). « — » : aucune copie remise.'),
+             M, y + 5, { maxWidth: L - 2 * M });
+
+    /* ---------- Une section par stagiaire ---------- */
+    p.lignes.forEach(function (li) {
+      doc.addPage();
+      bandeau(pdfTexte(li.nom + ' ' + li.prenom), pdfTexte((meta.da || '') + ' — ' + (meta.groupe || '') + (meta.code ? ' (' + meta.code + ')' : '')));
+      var yy = 30;
+      p.cols.forEach(function (c) {
+        var cel = li.cellules[c.id] || {};
+        var cp = cel.tentative ? copies[cel.tentative] : null;
+        if (yy > H - 42) { doc.addPage(); yy = 18; }
+        doc.setFillColor.apply(doc, CLAIR); doc.rect(M, yy - 4.2, L - 2 * M, 7, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor.apply(doc, PRUNE);
+        doc.text(pdfTexte(c.colonne + ' — ' + c.titre, paysage ? 160 : 110), M + 2, yy);
+        doc.setTextColor.apply(doc, GRIS);
+        if (!cp) {
+          doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5);
+          doc.text('Aucune copie remise.', M + 2, yy + 7); yy += 14; return;
+        }
+        var n = noteRetenue(cp);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+        doc.text(pdfTexte('Remise le ' + dateFr(cp.soumise_le, true) +
+                 (n.bareme > 0 ? '   ·   Note retenue : ' + nombre(n.score) + ' / ' + nombre(n.bareme) + ' (' + nombre(n.sur20) + ' / 20)'
+                               : '   ·   Exercice d\'entraînement en autocorrection (non noté)')), M + 2, yy + 6);
+        var lignes = cp.detail.map(function (d, i) {
+          var rc = cp.corrections[d.question], pts = Number(d.points) || 0, corr, note;
+          if (estAutonome(d)) { corr = 'Autocorrection'; note = 'non noté'; }
+          else if (rc) { corr = 'Corrigée par le formateur'; note = nombre(rc.note_retenue) + ' / ' + nombre(pts); }
+          else if (d.points_obtenus != null) { corr = 'Mots-clés (automatique)'; note = nombre(d.points_obtenus) + ' / ' + nombre(pts); }
+          else if (d.juste === true) { corr = 'Juste'; note = nombre(pts) + ' / ' + nombre(pts); }
+          else if (d.juste === false) { corr = 'Faux — attendu : ' + texteAttendu(d); note = '0 / ' + nombre(pts); }
+          else { corr = 'Non corrigée'; note = '— / ' + nombre(pts); }
+          return [String(i + 1), pdfTexte(d.enonce || d.question, 400), pdfTexte(texteReponse(d), 2500),
+                  pdfTexte(corr, 300), note, pdfTexte(rc ? rc.motif : '', 600)];
+        });
+        yy = table({ startY: yy + 9, head: [['N°', 'Question', 'Réponse du stagiaire', 'Correction', 'Points', 'Commentaire du formateur']],
+                     body: lignes,
+                     columnStyles: { 0: { cellWidth: 7 * k, halign: 'center' }, 1: { cellWidth: 38 * k }, 2: { cellWidth: 58 * k },
+                                     3: { cellWidth: 28 * k }, 4: { cellWidth: 15 * k, halign: 'center' }, 5: { cellWidth: 36 * k } } });
+        var appr = cp.annotations.filter(function (a) { return a.commentaire || a.note != null; });
+        if (appr.length) {
+          yy = table({ startY: yy + 2, head: [['Appréciation générale du formateur', 'Note', 'Le']],
+                       body: appr.map(function (a) { return [pdfTexte(a.commentaire || '—', 800), a.note == null ? '—' : nombre(a.note), dateFr(a.created_at, true)]; }),
+                       columnStyles: { 1: { cellWidth: 16, halign: 'center' }, 2: { cellWidth: 30 } },
+                       headStyles: { fillColor: PRUNE2, textColor: 255, fontStyle: 'bold' } });
+        }
+        yy += 9;
+      });
+    });
+
+    piedDePages();
+    var nom = 'releve_' + (meta.code || 'groupe') + '_' + (r0.da_code || 'module') + '_' + aujourdhui() + '.pdf';
+    doc.save(nom.replace(/[^\w.\-]+/g, '_'));
   }
 
   /* Point-virgule et virgule décimale : c'est ce qu'attend Excel en
