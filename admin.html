@@ -633,10 +633,11 @@ body.ag-ouvert{overflow:hidden}
       <div class="carte" id="carte-copie" hidden>
         <h2 id="titre-copie">Copie</h2>
         <div id="detail-copie"></div>
-        <h3>Annotation du formateur</h3>
+        <h3 id="titre-annotation">Annotation du formateur</h3>
+        <p class="muted" id="portee-annotation"></p>
         <div id="annotations-existantes"></div>
         <div class="grille">
-          <div><label for="an-note">Note</label><input id="an-note" type="number" step="0.5" min="0"></div>
+          <div id="bloc-an-note"><label for="an-note" id="label-an-note">Note</label><input id="an-note" type="number" step="0.5" min="0"></div>
           <div style="grid-column:span 2"><label for="an-commentaire">Commentaire</label>
             <input id="an-commentaire" placeholder="Ce qui justifie la note"></div>
         </div>
@@ -2939,17 +2940,48 @@ body.ag-ouvert{overflow:hidden}
                    tentative + '&order=created_at.desc')
     ]).then(function (res) {
       var lignes = res[0] || [], notes = res[1] || [];
+      /* 28/11/2026 — Trois cas par question :
+         - autocorrection (attendu.correction = 'autonome') : rédaction d'entraînement
+           que le stagiaire compare seul à la réponse modèle ; ni notée ni à corriger ;
+         - correction automatique (juste vrai ou faux) ;
+         - correction par le formateur (juste nul) : l'annotation porte sur la copie
+           ENTIÈRE, toutes ces questions confondues — on l'affiche comme telle. */
+      function autonome(l) { var a = l.reponse_attendue; return !!(a && a.correction === 'autonome'); }
+      var notables = lignes.filter(function (l) { return !autonome(l); });
+      var aCorriger = notables.filter(function (l) { return l.juste == null; });
+      var sur = notables.reduce(function (s, l) { return s + (+l.points || 0); }, 0);
+      var noteePar = notes.some(function (a) { return a.note != null; });
       var h = '<table><tr><th>Question</th><th>Réponse donnée</th><th>Attendue</th>' +
-              '<th>Juste</th><th>Points</th></tr>';
+              '<th>Correction</th><th>Points</th></tr>';
       lignes.forEach(function (l) {
+        var auto = autonome(l);
         h += '<tr><td>' + echappe(l.enonce || l.question) + '</td>' +
-             '<td>' + echappe(afficherJson(l.reponse_donnee)) + '</td>' +
-             '<td>' + echappe(afficherJson(l.reponse_attendue)) + '</td>' +
-             '<td>' + (l.juste === true ? '<span class="etat ok">oui</span>'
-                      : l.juste === false ? '<span class="etat alerte">non</span>'
+             '<td style="white-space:pre-line">' + echappe(afficherJson(l.reponse_donnee)) + '</td>' +
+             '<td>' + (auto ? 'réponse modèle (vue par le stagiaire)' : echappe(afficherJson(l.reponse_attendue))) + '</td>' +
+             '<td>' + (auto ? '<span class="etat neutre">autocorrection</span>'
+                      : l.juste === true ? '<span class="etat ok">juste</span>'
+                      : l.juste === false ? '<span class="etat alerte">faux</span>'
+                      : noteePar ? '<span class="etat ok">notée avec la copie</span>'
                       : '<span class="etat neutre">à corriger</span>') + '</td>' +
-             '<td>' + (l.points == null ? '—' : l.points) + '</td></tr>';
+             '<td>' + (auto ? 'non noté' : (l.points == null ? '—' : l.points)) + '</td></tr>';
       });
+      var pluriel = aCorriger.length > 1 ? 's' : '';
+      if (!notables.length) {
+        $('#titre-annotation').textContent = 'Commentaire du formateur';
+        $('#portee-annotation').textContent = 'Exercice d\'entraînement en autocorrection : le stagiaire s\'est corrigé ' +
+          'seul à l\'aide de la réponse modèle. Il n\'y a pas de note à poser ; vous pouvez laisser un commentaire.';
+        $('#bloc-an-note').hidden = true;
+      } else {
+        $('#titre-annotation').textContent = 'Annotation du formateur';
+        $('#portee-annotation').textContent = aCorriger.length
+          ? 'La note porte sur la copie entière (' + aCorriger.length + ' question' + pluriel + ' à corriger' +
+            (notables.length > aCorriger.length ? ', ' + (notables.length - aCorriger.length) + ' corrigée(s) automatiquement' : '') +
+            '), pas sur une seule question.'
+          : 'Toutes les questions sont corrigées automatiquement ; une note du formateur remplacerait la note de la copie entière.';
+        $('#bloc-an-note').hidden = false;
+        $('#label-an-note').textContent = 'Note de la copie, sur ' + String(sur).replace('.', ',');
+        $('#an-note').max = sur;
+      }
       $('#detail-copie').innerHTML = lignes.length ? h + '</table>'
         : '<p class="muted">Aucun détail disponible pour cette copie.</p>';
 
@@ -3002,6 +3034,11 @@ body.ag-ouvert{overflow:hidden}
     if (note === '' && !commentaire) {
       alerte('#msg-annotation', 'Une note, un commentaire, ou les deux.'); return;
     }
+    if ($('#bloc-an-note').hidden) note = '';
+    var max = parseFloat($('#an-note').max);
+    if (note !== '' && !isNaN(max) && (Number(note) < 0 || Number(note) > max)) {
+      alerte('#msg-annotation', 'La note doit être comprise entre 0 et ' + String(max).replace('.', ',') + '.'); return;
+    }
     var b = $('#btn-annoter'); b.disabled = true; b.textContent = 'Enregistrement…';
     fetch(URL_PROJET + '/rest/v1/annotations', {
       method: 'POST',
@@ -3021,6 +3058,7 @@ body.ag-ouvert{overflow:hidden}
       var t = copieCourante;
       $('#an-note').value = ''; $('#an-commentaire').value = '';
       return rechargerAnnotations(t).then(function () {
+        ouvrirCopie(t);
         alerte('#msg-annotation', 'Annotation enregistrée.', 'ok');
       });
     }).catch(function (e) { alerte('#msg-annotation', e.message); })
