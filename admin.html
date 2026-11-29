@@ -555,6 +555,7 @@ body.ag-ouvert{overflow:hidden}
         <div class="matrice" id="detail-matrice"></div>
         <div class="actions">
           <button class="btn btn-secondaire" id="btn-export-matrice">Exporter en CSV</button>
+          <select id="pdf-stagiaire" title="Stagiaire(s) à éditer dans le PDF" style="width:auto"><option value="">Tous les stagiaires</option></select>
           <button class="btn btn-secondaire" id="btn-export-pdf">Exporter en PDF</button>
           <button class="btn-mini" id="btn-fermer-matrice">Fermer</button>
         </div>
@@ -3278,6 +3279,11 @@ body.ag-ouvert{overflow:hidden}
                          code: MATRICE[0].code_analytique };
         $('#titre-matrice').textContent = MATRICE_META.groupe + ' \u2014 ' + MATRICE_META.da;
         dessinerMatrice();
+        /* Choix du stagiaire à éditer dans le PDF (28/11/2026) */
+        $('#pdf-stagiaire').innerHTML = '<option value="">Tous les stagiaires</option>' +
+          pivoter().lignes.map(function (l) {
+            return '<option value="' + echappe(l.id) + '">' + echappe(l.nom + ' ' + l.prenom) + '</option>';
+          }).join('');
       })
       .catch(function (e) {
         $('#detail-matrice').innerHTML = '<div class="message err">' + echappe(e.message) + '</div>';
@@ -3296,7 +3302,7 @@ body.ag-ouvert{overflow:hidden}
                     titre: r.etape_titre, questions: r.nb_questions });
       }
       if (!vusStag[r.stagiaire_id]) {
-        vusStag[r.stagiaire_id] = { civilite: r.civilite, nom: r.nom, prenom: r.prenom,
+        vusStag[r.stagiaire_id] = { id: r.stagiaire_id, civilite: r.civilite, nom: r.nom, prenom: r.prenom,
                                     sorti: r.sorti, motif: r.motif_sortie, cellules: {} };
         lignes.push(vusStag[r.stagiaire_id]);
       }
@@ -3447,8 +3453,14 @@ body.ag-ouvert{overflow:hidden}
     if (!MATRICE.length) return;
     var b = $('#btn-export-pdf'); b.disabled = true; b.textContent = 'Préparation du PDF…';
     var p = pivoter();
+    /* Un seul stagiaire ou tout le groupe, selon la liste à côté du bouton. */
+    var choix = $('#pdf-stagiaire') ? $('#pdf-stagiaire').value : '';
+    if (choix) p.lignes = p.lignes.filter(function (l) { return String(l.id) === choix; });
     var ids = [];
-    MATRICE.forEach(function (r) { if (r.tentative_id && ids.indexOf(r.tentative_id) < 0) ids.push(r.tentative_id); });
+    MATRICE.forEach(function (r) {
+      if (choix && String(r.stagiaire_id) !== choix) return;
+      if (r.tentative_id && ids.indexOf(r.tentative_id) < 0) ids.push(r.tentative_id);
+    });
     Promise.all([
       chargerScript('vendor/jspdf.umd.min.js').then(function () { return chargerScript('vendor/jspdf.plugin.autotable.min.js'); }),
       lireCopiesEnLot(ids)
@@ -3501,7 +3513,7 @@ body.ag-ouvert{overflow:hidden}
     [['Action / groupe', meta.groupe || r0.groupe || ''],
      ['Code analytique', meta.code || r0.code_analytique || ''],
      ['Module', meta.da || r0.da_libelle || ''],
-     ['Stagiaires', String(p.lignes.length)],
+     p.lignes.length === 1 ? ['Stagiaire', p.lignes[0].nom + ' ' + p.lignes[0].prenom] : ['Stagiaires', String(p.lignes.length)],
      ['Édité le', dateFr(new Date().toISOString(), true)]].forEach(function (l) {
       doc.setFont('helvetica', 'bold'); doc.text(pdfTexte(l[0]) + ' :', M, y);
       doc.setFont('helvetica', 'normal'); doc.text(pdfTexte(l[1]), M + 34, y); y += 5.2;
@@ -3580,7 +3592,8 @@ body.ag-ouvert{overflow:hidden}
     });
 
     piedDePages();
-    var nom = 'releve_' + (meta.code || 'groupe') + '_' + (r0.da_code || 'module') + '_' + aujourdhui() + '.pdf';
+    var nom = 'releve_' + (meta.code || 'groupe') + '_' + (r0.da_code || 'module') +
+              (p.lignes.length === 1 ? '_' + p.lignes[0].nom + '_' + p.lignes[0].prenom : '') + '_' + aujourdhui() + '.pdf';
     doc.save(nom.replace(/[^\w.\-]+/g, '_'));
   }
 
